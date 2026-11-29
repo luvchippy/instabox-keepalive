@@ -1,0 +1,41 @@
+# docker-compose.yml —— 白虎面板（BaiHu）在这台 instabox 免费机上的部署
+#
+#   cd /data/baihu && docker compose up -d
+#
+# 关键点：
+#   1. /data/checkin 必须挂进容器 —— 面板的任务在容器内执行，不挂载会 exit 127
+#   2. BAIHU_SECRET_KEY 必须固定且保密，换了会导致所有登录态失效
+#   3. 数据库用 sqlite，放 /data/baihu/data，容器重建不丢
+#
+# 初始密码：容器第一次启动时打印在日志里
+#   docker logs baihu 2>&1 | sed -n '/管理员账号创建成功/,/请妥善保管/p'
+# 忘了用：docker exec -it baihu baihu resetpwd
+
+services:
+  baihu:
+    image: ghcr.io/engigu/baihu:latest
+    container_name: baihu
+    restart: unless-stopped
+    ports:
+      - "8052:8052"
+    volumes:
+      # 面板自身数据（sqlite、脚本、执行历史）
+      - /data/baihu/data:/app/data
+      # mise 运行时（Node.js / Python 多版本），删了会重新同步
+      - /data/baihu/envs:/app/envs
+      - /data/baihu/configs:/app/configs
+      # ★ 签到脚本目录，必须挂载，否则面板里的任务找不到文件
+      - /data/checkin:/data/checkin
+    environment:
+      - TZ=Asia/Shanghai
+      - BH_SERVER_PORT=8052
+      - BH_SERVER_HOST=0.0.0.0
+      - BH_DB_TYPE=sqlite
+      - BH_DB_PATH=/app/data/baihu.db
+      # 换成你自己生成的 32 位随机串：openssl rand -hex 16
+      - BAIHU_SECRET_KEY=CHANGE_ME_32_HEX_CHARS
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

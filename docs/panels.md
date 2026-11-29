@@ -1,5 +1,7 @@
 # 青龙 / 白虎面板：实测与取舍
 
+> 白虎的完整部署记录（含可用配置、API 速查、踩坑）见 [baihu-panel.md](baihu-panel.md)。
+
 ## 仓库地址
 
 | 面板 | GitHub | Star | 技术栈 |

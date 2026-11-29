@@ -169,6 +169,7 @@ docs/
   POLICY.md         instabox 免费机政策原文摘录
   cron-job.org.md   cron-job.org 配置步骤
   cloudflare-worker.md  Worker 部署步骤
+  baihu-panel.md    白虎面板完整部署记录（实测可用配置）
   panels.md         青龙/白虎实测与取舍
   CLI.md            原版 CLI 手册
   UPSTREAM-README.md 上游 README 存档
