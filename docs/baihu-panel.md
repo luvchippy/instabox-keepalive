@@ -162,7 +162,37 @@ sudo docker exec baihu baihu task history ibk-checkin
 
 ---
 
-## 四、⚠️ 致命限制：面板的 cron 在机器挂起时冻结
+## 四、好消息：打开面板 URL 会自动唤醒机器
+
+实测（2026-11-29）：
+
+```
+08:06:24  机器空闲自睡（autoSuspendedAt 有值）
+08:12:53  我 curl 面板 URL
+          → 返回完整 HTML，不是 503
+08:12:58  runStarted 更新 → 新的 run，机器已被唤醒
+```
+
+原因在官方文档「What wakes a machine」那节：
+
+> A request to a public port URL (HTTP) | Yes | The request waits for the resume.
+
+**所以日常使用很简单：直接打开 URL 就行，不用先去控制台点唤醒。**
+
+### 但要区分两种情况
+
+| 怎么睡的 | 打开面板 URL | 说明 |
+|---|---|---|
+| **空闲自睡**（`autoSuspendedAt` 有值，`desiredState=running`） | ✅ **自动唤醒**，等几秒 | 正常情况 |
+| 手动 suspend（`desiredState=suspended`） | ❌ 返回 `Sandbox offline: ... only a sandbox that paused itself for being idle wakes on a visit` | 必须 `instabox resume` |
+
+**所以别手动 suspend 这台机器**，让它自己睡，URL 就能当正常网址用。
+
+> 唤醒耗时：这次是 6 分钟内自睡后又访问，约 5 秒就恢复。
+> 长时间（几小时）空闲后的冷唤醒实测可达 130 秒（内存气球回收后要重新 fault-in），
+> 浏览器会转圈一会儿，别急着刷新。
+
+## 五、⚠️ 致命限制：面板的 cron 在机器挂起时冻结
 
 这和青龙一样，是平台层面的问题，不是面板的 bug。
 
