@@ -149,7 +149,7 @@ Worker 的 cron 本身没有 30 秒限制，能等满 4 分钟。见 [cloudflare
 | Enable job | ✅ |
 | Execution schedule | **Every day** → 选 `08:05`（你想起床看到结果的时间往前留 20 分钟） |
 
-> 机器 ID 在机器里跑 `cat /etc/instabox/identity`，或在 `GET /v1/machines` 里看 `id` 字段（形如 `m_agq3igqp6ahsogpy6l4deimtka`）。
+> 机器 ID 在机器里跑 `cat /etc/instabox/identity`，或在 `GET /v1/machines` 里看 `id` 字段（形如 `m_xxxxxxxxxxxxxxxxxxxxxxxxxx`）。
 
 ### 3. Advanced（关键）
 

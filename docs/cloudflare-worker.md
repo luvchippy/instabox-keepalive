@@ -28,7 +28,7 @@
 |---|---|---|
 | `INSTABOX_API_KEY` | **Secret** | `ibk_...` |
 | `TASKS_TOKEN` | **Secret** | 自己起一串随机值（保护 HTTP 接口） |
-| `INSTABOX_MACHINE` | Text | `ka-test` 或 `m_xxx` |
+| `INSTABOX_MACHINE` | Text | `<机器名>` 或 `m_xxx` |
 | `TASKS_AT` | Text | `08:05`（本地时间，逗号分隔多个） |
 | `TASKS_TZ` | Text | `Asia/Shanghai` |
 | `TASKS_CMD` | Text | `bash /data/checkin/run.sh` |
@@ -63,7 +63,7 @@ npx wrangler deploy
 ```json
 {
  "ok": true, "at": "2026-11-27T11:39:53.581Z",
- "machine": "m_agq3igqp6ahsogpy6l4deimtka",
+ "machine": "m_<机器ID>",
  "cmd": "bash /data/checkin/run.sh",
  "ms": 5377,
  "wake": ["wake:409", "resume:202"],

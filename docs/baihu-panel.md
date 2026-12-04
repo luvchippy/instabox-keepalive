@@ -1,8 +1,8 @@
 # 白虎面板（BaiHu）部署记录
 
-**实测时间**：2026-11-29，机器 `m_agq3igqp6ahsogpy6l4deimtka`（ka-test）
+**实测时间**：2026-11-29，机器 `m_<机器ID>`（`<机器名>`）
 **面板版本**：v1.7.0（构建 2026-11-14）
-**访问地址**：`https://8052-agq3igqp6ahsogpy6l4deimtka.instabox.tech`
+**访问地址**：`https://8052-<机器ID>.instabox.tech`
 **登录账号**：`admin`（初始密码在容器日志里，见下文）
 
 > 上游：<https://github.com/engigu/baihu-panel>
@@ -75,7 +75,7 @@ sudo docker logs baihu 2>&1 | sed -n '/管理员账号创建成功/,/请妥善�
 ```
 [Init] 管理员账号创建成功:
 [Init] 用户名: admin
-[Init] 密  码: 1LVeyx8aeMyE
+[Init] 密  码: <初始密码>
 [Init] 请妥善保管您的密码，并登录后及时修改。
 ```
 
@@ -98,7 +98,7 @@ curl -X POST "https://api.instabox.sh/v1/machines/$MID/ports" \
 返回：
 
 ```json
-{"port":8052,"protocol":"http","url":"https://8052-agq3igqp6ahsogpy6l4deimtka.instabox.tech","access":"public"}
+{"port":8052,"protocol":"http","url":"https://8052-<机器ID>.instabox.tech","access":"public"}
 ```
 
 ### 5. 验证

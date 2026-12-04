@@ -16,7 +16,7 @@
 白虎  ghcr.io/engigu/baihu:latest             (注意：不是 Docker Hub)
 ```
 
-## 实测结果（青龙，2026-11-27，机器 m_agq3igqp6ahsogpy6l4deimtka）
+## 实测结果（青龙，2026-11-27，机器 `m_<机器ID>`）
 
 ```bash
 docker pull whyour/qinglong:latest        # 766 MB，成功
