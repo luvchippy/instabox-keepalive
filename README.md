@@ -179,6 +179,8 @@ tools/
   deploy-worker.mjs 用 CF REST API 直接部署 worker.js（不需要 wrangler）
   mock_api.py       本地假 API（回归测试用，不碰真账号）
   run_tests.sh      keepalive.sh / worker.js 本地回归
+skills/
+  instabox-cloud-pc/  给 agent 用的技能：instabox 有哪些系统/规则/怎么用（通用，可搬到别的电脑）
 docs/
   POLICY.md         instabox 免费机政策原文摘录
   keeper-multi-machine.md  多账号保活：平台上限、轮转策略、部署、踩坑
@@ -203,6 +205,18 @@ curl "https://<script>.<sub>.workers.dev/?token=$T"          # 立刻跑一轮
 ```
 
 详见 [docs/keeper-multi-machine.md](docs/keeper-multi-machine.md)。
+
+## Agent 技能
+
+`skills/instabox-cloud-pc/` 是一份可以直接给任何 agent（DSH / Codex / Claude Code / …）用的技能：
+
+- 讲清 instabox 有哪些系统模板、平台限制、桌面与 Android 怎么操作
+- 自带 `scripts/instabox.mjs`：从本机 `~/.ssh` 自动发现 instabox 主机，
+  然后 `list / status / pick / exec / push / pull / wake / sleep / ssh`
+- **不含任何凭据**，换台电脑把目录拷到对应 skills 目录即可用；
+  本机没有 instabox 配置时脚本会安静退出
+
+放到 `~/.agents/skills/`（或对应 agent 的技能目录）就能被扫描到。
 
 ## License
 
