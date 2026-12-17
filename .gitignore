@@ -12,3 +12,6 @@ worker/accounts.local.json
 cf-token.txt
 keeper-token.txt
 worker/machines.local.json
+
+# 本机归档（旧 instabox-shared 工具目录）
+local-archive/
