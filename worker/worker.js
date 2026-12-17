@@ -130,6 +130,70 @@ function parseCycleAt(value) {
   return out.sort((a, b) => a.minutes - b.minutes);
 }
 
+// 时段表自检。免费机单轮最高 480 分钟，所以相邻两个时间点（含跨零点那段）超过 480 分钟，
+// 那一段必然在等到下一个时间点之前就被平台强制挂起 + 吃冷却——定时轮转等于失效。
+// 这里把三类常见配错挑出来，交给 /status、/accounts 的 cycleWarning 显示：
+//   1. 有写不出来的时间点（25:00、abc 之类）被静默丢弃
+//   2. 相邻间隔 >= 480 分钟（含跨零点）
+//   3. 重复时间点（会产生一个 0 间隔 + 一个超长间隔）
+const PLATFORM_MAX_RUN_MIN = 480;
+
+function analyzeCycleAt(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return { slots: [], warnings: [] };
+  const pieces = raw.split(/[,\s]+/).filter(Boolean);
+  const slots = parseCycleAt(raw);
+  const warnings = [];
+
+  // 1. 丢弃了哪些
+  const badPieces = pieces.filter((p) => !/^\d{1,2}:\d{2}$/.test(p) || (() => {
+    const [h, mi] = p.split(":").map(Number);
+    return h > 23 || mi > 59;
+  })());
+  if (badPieces.length) {
+    warnings.push(`这些时间点写法无效、已被忽略：${badPieces.join("、")}（要 0:00 ~ 23:59，形如 02:30）`);
+  }
+
+  // 2. 重复
+  const seen = new Set();
+  const dupes = new Set();
+  for (const s of slots) {
+    if (seen.has(s.minutes)) dupes.add(cycleAtText([s]));
+    seen.add(s.minutes);
+  }
+  if (dupes.size) {
+    warnings.push(`时间点重复：${[...dupes].join("、")}。重复项不增加轮转次数，只会挤掉本该均匀的间隔`);
+  }
+
+  // 3. 相邻间隔（含跨零点）
+  if (slots.length >= 2) {
+    const uniq = [...seen].sort((a, b) => a - b);
+    const gaps = [];
+    for (let i = 0; i < uniq.length; i++) {
+      const cur = uniq[i];
+      const next = i === uniq.length - 1 ? uniq[0] + 1440 : uniq[i + 1];
+      gaps.push({ from: cur, to: next % 1440, gap: next - cur });
+    }
+    const over = gaps.filter((g) => g.gap >= PLATFORM_MAX_RUN_MIN);
+    if (over.length) {
+      const fmt = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+      over.forEach((g) => {
+        warnings.push(
+          `${fmt(g.from)} → ${fmt(g.to)} 间隔 ${Math.floor(g.gap / 60)} 小时 ${g.gap % 60} 分，` +
+            `达到/超过平台单轮上限 ${PLATFORM_MAX_RUN_MIN} 分钟：这一段会等不到下次轮转就被强制挂起并吃冷却`,
+        );
+      });
+    }
+  } else if (slots.length === 1) {
+    warnings.push(
+      `只配了 1 个时间点（${cycleAtText(slots)}）：相邻两次相隔 24 小时，远超 ${PLATFORM_MAX_RUN_MIN} 分钟上限，` +
+        `实际上会退化成「撞线挂起 + 冷却」。至少配 2 个、且相邻间隔 < 8 小时`,
+    );
+  }
+
+  return { slots, warnings };
+}
+
 const cycleAtText = (slots) => slots.map((s) => `${String(s.h).padStart(2, "0")}:${String(s.mi).padStart(2, "0")}`).join(",");
 
 // "10-12,14-18,20-23" → [{s,e}]（分钟，已合并重叠）；支持 10:30-12:00 和跨零点 23-02
@@ -302,7 +366,9 @@ function cfg(env) {
   const cycleOn = parseAutoResume(env.INSTABOX_CYCLE, true);
   // 时间点优先级：手写 CYCLE_AT > 高峰自动排 > DEFAULT_CYCLE_AT。
   const peaks = parsePeaks(env.INSTABOX_PEAK_HOURS);
-  const manualAt = parseCycleAt(env.INSTABOX_CYCLE_AT);
+  const manualAtCheck = analyzeCycleAt(env.INSTABOX_CYCLE_AT);
+  const manualAt = manualAtCheck.slots;
+  const manualWarnings = manualAtCheck.warnings;
   const autoAt = !manualAt.length && peaks.length ? autoSlots(peaks) : [];
   // slotsAll = 未经 INSTABOX_CYCLE 裁剪的表，供子账号单独开 CYCLE 时继承
   const slotsAll = manualAt.length ? manualAt : peaks.length ? autoAt : parseCycleAt(DEFAULT_CYCLE_AT);
@@ -311,6 +377,10 @@ function cfg(env) {
     !manualAt.length && peaks.length && !autoAt.length
       ? "高峰时段太满：排不出间隔 < 8 小时的时间表，已退回「快到上限才转」"
       : "";
+  // 手写时间点的问题优先报出来（它比上面那条更具体，且是用户自己配的）
+  if (manualWarnings.length) {
+    cycleWarning = manualWarnings.join("；");
+  }
   if (!cycleOn && (manualAt.length || peaks.length)) {
     cycleWarning =
       "INSTABOX_CYCLE_AT / INSTABOX_PEAK_HOURS 已配置，但 INSTABOX_CYCLE=0 把轮转关了：要按时间点轮转请删掉这行或改成 1";
@@ -440,8 +510,15 @@ function accountsOf(env, base) {
     // 账号级 CYCLE：不写就继承全局（全局默认关）。开了才让时间点表生效，
     // 所以账号单独设 INSTABOX_CYCLE_2=1 时，也能拿到 base 里未经裁剪的 slotsAll。
     const acctCycle = parseAutoResume(setting(env, "CYCLE", n), base.cycle);
-    const acctAtAll = at ? parseCycleAt(at) : pk ? autoSlots(peaks) : base.cycleAtAll;
+    const acctAtCheck = at ? analyzeCycleAt(at) : null;
+    // 手写时间点解析出来是空表（全写错）时不要覆盖继承值，否则会静默变成「不定时轮转」
+    const acctAtAll = acctAtCheck && acctAtCheck.slots.length
+      ? acctAtCheck.slots
+      : pk
+        ? autoSlots(peaks)
+        : base.cycleAtAll;
     let acctWarning = pk && !at && !autoSlots(peaks).length ? "高峰时段太满：排不出间隔 < 8 小时的时间表" : base.cycleWarning;
+    if (acctAtCheck && acctAtCheck.warnings.length) acctWarning = acctAtCheck.warnings.join("；");
     if (!acctCycle && (at || pk)) {
       acctWarning = `INSTABOX_CYCLE_AT${n === 1 ? "" : `_${n}`} / INSTABOX_PEAK_HOURS${n === 1 ? "" : `_${n}`} 已配置，但 INSTABOX_CYCLE${n === 1 ? "" : `_${n}`}=0 把轮转关了：要按时间点轮转请删掉这行或改成 1`;
     }

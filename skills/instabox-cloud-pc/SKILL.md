@@ -129,3 +129,6 @@ scrcpy                                   # 镜像到桌面窗口
 | --- | --- |
 | `references/api.md` | REST API 速查：机器 lifecycle、exec、租约、错误码、"在用"判定 |
 | `references/desktop-android.md` | 桌面与 Android 的具体操作（cloudpc、noVNC、adb、scrcpy） |
+
+英文版：仓库内同目录的 `SKILL.en.md`（内容等价，给非中文 agent 用；
+本机安装到 `~/.agents/skills` 时只放 `SKILL.md`，避免目录里出现两份重复说明）。

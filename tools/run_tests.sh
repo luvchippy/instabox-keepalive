@@ -296,10 +296,146 @@ test_worker() {
 	WK_SCEN=running
 	out=$(run_wk /)
 	has "报没配账号" "没配账号" "$out"
+
+	sec "worker.js 时段校验：合法表无警告"
+	WK_SCEN=running
+	out=$(run_wk "/accounts?token=t" INSTABOX_API_KEY=ibk_testkey0001 TOKEN=t \
+		INSTABOX_CYCLE_AT=02:00,06:00,12:30,18:30)
+	nhas "合法表不报警" "间隔" "$out"
+	has "四个时间点都在" "02:00,06:00,12:30,18:30" "$out"
+
+	sec "worker.js 时段校验：间隔超 8 小时要报警"
+	WK_SCEN=running
+	out=$(run_wk "/accounts?token=t" INSTABOX_API_KEY=ibk_testkey0001 TOKEN=t \
+		INSTABOX_CYCLE_AT=02:00,14:00)
+	has "报间隔超限" "平台单轮上限" "$out"
+	has "报出具体是那一段" "02:00 → 14:00" "$out"
+
+	sec "worker.js 时段校验：非法时间点要被指出"
+	WK_SCEN=running
+	out=$(run_wk "/accounts?token=t" INSTABOX_API_KEY=ibk_testkey0001 TOKEN=t \
+		INSTABOX_CYCLE_AT=02:00,25:00,06:00)
+	has "报非法项" "25:00" "$out"
+	has "说明被忽略" "已被忽略" "$out"
+
+	sec "worker.js 时段校验：只配 1 个点要报警"
+	WK_SCEN=running
+	out=$(run_wk "/accounts?token=t" INSTABOX_API_KEY=ibk_testkey0001 TOKEN=t \
+		INSTABOX_CYCLE_AT=03:00)
+	has "报只有一个点" "只配了 1 个时间点" "$out"
+
+	sec "tools/cycle-check.mjs 能跑"
+	out=$(node "$REPO/tools/cycle-check.mjs" 2>&1)
+	has "列出合法表" "02:00,06:00,12:30,18:30" "$out"
+	has "报出超间隔" "平台单轮上限" "$out"
+
+	sec "worker.js 时段校验：重复时间点要报警"
+	WK_SCEN=running
+	out=$(run_wk "/accounts?token=t" INSTABOX_API_KEY=ibk_testkey0001 TOKEN=t \
+		INSTABOX_CYCLE_AT=02:00,02:00,06:00)
+	has "报重复" "时间点重复" "$out"
+}
+
+# ------------------------------------------------------------------ skill
+# 技能脚本是零依赖的 node，用假 HOME 造出 / 不造 instabox 配置两种情况来验行为。
+# 注意：脚本按 os.homedir() 找 ~/.ssh，Windows 上是 USERPROFILE，Linux/macOS 上是 HOME，
+# 两个都设一遍才能跨平台。
+test_skill() {
+	if ! command -v node >/dev/null 2>&1; then
+		bad "node 不存在，跳过 skill 测试" ""
+		return 0
+	fi
+	SKILL="$REPO/skills/instabox-cloud-pc"
+	SK="$SKILL/scripts/instabox.mjs"
+
+	sec "skill 文件齐备"
+	for f in SKILL.md SKILL.en.md references/api.md references/desktop-android.md scripts/instabox.mjs; do
+		[ -f "$SKILL/$f" ] && ok "有 $f" || bad "缺 $f"
+	done
+
+	sec "skill 两版 frontmatter 一致"
+	zh_name=$(sed -n '2p' "$SKILL/SKILL.md")
+	en_name=$(sed -n '2p' "$SKILL/SKILL.en.md")
+	[ "$zh_name" = "$en_name" ] && ok "name 相同（$zh_name）" || bad "两版 name 不一致" "$zh_name vs $en_name"
+	has "英文版有 whenToUse" "whenToUse:" "$(cat "$SKILL/SKILL.en.md")"
+	has "中文版有 使用场景" "whenToUse:" "$(cat "$SKILL/SKILL.md")"
+
+	sec "skill 脚本语法"
+	node --check "$SK" >/dev/null 2>&1 && ok "node --check" || bad "node --check 失败"
+
+	sec "skill 脚本不含凭据"
+	# 只允许出现占位前缀（ibk_... / ibssh_...），不允许像真 key 的 20+ 位串
+	if grep -Eq 'ibk_[a-z2-7]{20,}|ibssh_[a-z2-7]{20,}' "$SK" "$SKILL/SKILL.md" 2>/dev/null; then
+		bad "疑似真实凭据" "$(grep -Eoh 'ibk_[a-z2-7]{20,}|ibssh_[a-z2-7]{20,}' "$SK" | head -1)"
+	else
+		ok "无真实凭据"
+	fi
+
+	# 假 HOME 之一：完全没有 instabox 配置
+	FH="$TMP/fakehome-empty"
+	mkdir -p "$FH/.ssh"
+
+	sec "skill：本机没有 instabox 时不报错、给出空结果"
+	out=$(USERPROFILE="$FH" HOME="$FH" node "$SK" list 2>&1)
+	has "说明没找到" "没有找到 instabox 主机" "$out"
+	out=$(USERPROFILE="$FH" HOME="$FH" node "$SK" status 2>&1)
+	has "status 也优雅退出" "没有找到 instabox 主机" "$out"
+
+	# 假 HOME 之二：有 config 段落 + token.txt，但没有 api-key.txt
+	FH2="$TMP/fakehome-one"
+	mkdir -p "$FH2/.ssh/hosts/demo-machine"
+	printf 'ibssh_demotoken\n' >"$FH2/.ssh/hosts/demo-machine/token.txt"
+	cat >"$FH2/.ssh/config" <<'CFG'
+Host demo-machine
+    HostName ssh.instabox.sh
+    Port 2222
+    User ibssh_demotoken
+    UserKnownHostsFile ~/.ssh/hosts/demo-machine/known_hosts
+CFG
+
+	sec "skill：有配置时能发现主机"
+	out=$(USERPROFILE="$FH2" HOME="$FH2" node "$SK" list 2>&1)
+	has "列出别名" "demo-machine" "$out"
+	has "标出没有 api-key" "no" "$out"
+
+	sec "skill：没有 api-key 也能给出 ssh 命令"
+	out=$(USERPROFILE="$FH2" HOME="$FH2" node "$SK" ssh demo-machine 2>&1)
+	has "给出 ssh 目标" "ibssh_demotoken@ssh.instabox.sh" "$out"
+	has "带上端口" "-p 2222" "$out"
+
+	sec "skill：没有 api-key 时 status 降级而不是崩"
+	out=$(USERPROFILE="$FH2" HOME="$FH2" node "$SK" status 2>&1)
+	has "提示没有 api-key" "no api-key" "$out"
+
+	sec "skill：不在 config、只有 hosts 目录也能发现"
+	FH3="$TMP/fakehome-dironly"
+	mkdir -p "$FH3/.ssh/hosts/only-dir"
+	printf '{"name":"onlydir","id":"m_testid"}\n' >"$FH3/.ssh/hosts/only-dir/machine.json"
+	printf 'ibk_demokey\n' >"$FH3/.ssh/hosts/only-dir/api-key.txt"
+	out=$(USERPROFILE="$FH3" HOME="$FH3" node "$SK" list 2>&1)
+	has "按目录发现" "only-dir" "$out"
+	has "读到机器名" "onlydir" "$out"
+
+	sec "skill：未知子命令打印用法"
+	out=$(USERPROFILE="$FH2" HOME="$FH2" node "$SK" nosuchcmd 2>&1)
+	has "打印用法" "instabox 云电脑" "$out"
+	exit_code=0
+	USERPROFILE="$FH2" HOME="$FH2" node "$SK" nosuchcmd >/dev/null 2>&1 || exit_code=$?
+	[ "$exit_code" = "2" ] && ok "未知子命令退出码 2" || bad "未知子命令退出码应为 2，实际 $exit_code"
+
+	sec "skill：exec 缺参数时报用法"
+	out=$(USERPROFILE="$FH2" HOME="$FH2" node "$SK" exec 2>&1)
+	has "提示用法" "exec <alias>" "$out"
+
+	sec "skill：help 有内容"
+	out=$(USERPROFILE="$FH2" HOME="$FH2" node "$SK" help 2>&1)
+	has "列出 list" "list" "$out"
+	has "列出 pick" "pick" "$out"
 }
 
 [ "$SEL" = "all" ] || [ "$SEL" = "shell" ] && test_shell
 [ "$SEL" = "all" ] || [ "$SEL" = "worker" ] && test_worker
+[ "$SEL" = "all" ] || [ "$SEL" = "skill" ] && test_skill
 
 stop_mock
 printf '\n----------------------------------------\n'
