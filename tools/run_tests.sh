@@ -324,6 +324,21 @@ test_worker() {
 		INSTABOX_CYCLE_AT=03:00)
 	has "报只有一个点" "只配了 1 个时间点" "$out"
 
+	sec "docs/upstream-diff.md 与实际代码一致"
+	DOC="$REPO/docs/upstream-diff.md"
+	[ -f "$DOC" ] && ok "文档存在" || bad "缺 docs/upstream-diff.md"
+	W="$REPO/worker/worker.js"
+	has "文档提到 touchRun" "touchRun" "$(cat "$DOC")"
+	grep -q "async function touchRun" "$W" && ok "代码里真有 touchRun" || bad "代码里没有 touchRun"
+	grep -q "function analyzeCycleAt" "$W" && ok "代码里真有 analyzeCycleAt" || bad "代码里没有 analyzeCycleAt"
+	grep -q "view.maxRunMinutes >= 480" "$W" && ok "代码里真有 480 档前置条件" || bad "代码里没有 480 档前置条件"
+	# 文档里若还写死了行号，会随代码漂移，这里挡住
+	if grep -Eq '本文件 :[0-9]+' "$W"; then
+		bad "worker.js 注释里写死了行号（会漂移）"
+	else
+		ok "注释不写死行号"
+	fi
+
 	sec "tools/cycle-check.mjs 能跑"
 	out=$(node "$REPO/tools/cycle-check.mjs" 2>&1)
 	has "列出合法表" "02:00,06:00,12:30,18:30" "$out"

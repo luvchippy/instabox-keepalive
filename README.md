@@ -28,6 +28,7 @@
 | 让机器**一直醒着**，随时 SSH 进去干活 | `worker/worker.js`（多账号保活 Worker）+ [docs/keeper-multi-machine.md](docs/keeper-multi-machine.md) |
 | 让 **AI agent 自动发现并使用**这些机器当云电脑 | [`skills/instabox-cloud-pc/`](skills/instabox-cloud-pc/SKILL.md) |
 | 让机器**睡着**，每天定点醒几分钟跑脚本 | `machine/` + 外部定时器，见[后文](#另一种用法让机器睡着定点跑脚本) |
+| 想知道**这份代码跟上游差在哪** | [docs/upstream-diff.md](docs/upstream-diff.md)（三处改动，同步上游时按它重打补丁） |
 
 ---
 
@@ -141,7 +142,7 @@ tools/cycle-check.mjs   单跑时段校验，看不同 CYCLE_AT 会报什么
 skills/instabox-cloud-pc/  给 agent 的技能（中英两版 + instabox.mjs + API 速查）
 machine/                机器侧签到脚本（睡着-定点醒那种用法）
 docker/                 容器化部署示例
-docs/                   平台政策、部署步骤、面板实测、多机保活详解
+docs/                   平台政策、部署步骤、面板实测、多机保活详解、相对上游的差异清单
 ```
 
 ---

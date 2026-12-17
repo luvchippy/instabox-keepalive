@@ -1,6 +1,29 @@
 // InstaBox keepalive on Cloudflare Workers — renews activity leases from a cron
 // trigger, so no machine of your own has to stay up doing it.
 //
+// ============================================================================
+// 本仓库相对上游（pingmike2/instabox-keepalive）改了三处，逐条说明见
+// docs/upstream-diff.md。拉上游代码覆盖前先看那份，别把下面三处丢掉：
+//
+//   1. touchRun() —— 每轮续租后再发一条最轻的 exec。
+//      平台只把「真实 use」算进 run 延长，activity lease 和 wake 都不算。
+//      上游只续租不 exec，所以 maxRun 永远停在 120 分钟、每 100 分钟就被自己轮转一次。
+//      开关：INSTABOX_TOUCH=0 关掉，INSTABOX_TOUCH_CMD 改命令（默认 "true"）。
+//
+//   2. dueByLimit 里多加的 `view.maxRunMinutes >= 480` —— 兜底轮转
+//      只在机器已经升到 480 档（≈已跑 460 分钟）时才触发。不加的话，120 档时
+//      「剩 20 分钟」= 才跑 100 分钟就 suspend→resume，平台来不及 +120，永远长不到 480。
+//      这两条是成对的：只补 1 不补 2 → 爬不上去；只补 2 不补 1 → 永远触发不了。
+//
+//   3. analyzeCycleAt() —— INSTABOX_CYCLE_AT 时段表自检，结果进
+//      /accounts、/status 的 cycleWarning。上游是静默的：25:00 之类直接丢弃，
+//      两点间隔 12 小时也照收，用户以为配好了，实际每段都要被平台强制挂起。
+//      单跑校验：node tools/cycle-check.mjs
+//
+// 怎么配置不在这里看：变量说明见 worker/wrangler.toml（每个变量旁都注了作用与坑），
+// 完整策略与轮转窗口算法见 docs/keeper-multi-machine.md，部署见 tools/deploy-worker.mjs。
+// ============================================================================
+//
 // 单账号：只设 INSTABOX_API_KEY，可选 INSTABOX_MACHINE 指定机器。
 // 多账号：第 N 个账号的变量名 = 单账号变量名 + _N，加一个账号就多加一个 Secret：
 //
