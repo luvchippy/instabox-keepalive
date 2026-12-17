@@ -109,6 +109,7 @@ Android 系：redroid 容器 + `adb`（`127.0.0.1:5555`）。
 | 文件 | 内容 |
 | --- | --- |
 | `references/api.md` | instabox REST API 速查：机器 lifecycle、exec、租约、错误码、"在用"的判定 |
+| `references/keeper-ops.md` | 本机保活运维手册：Worker 地址、账号与机器对应、手动命令、兜底关系 |
 
 保活 Worker 的源码与部署脚本在本仓库根目录：
 `worker/worker.js`、`tools/deploy-worker.mjs`、`docs/keeper-multi-machine.md`。
