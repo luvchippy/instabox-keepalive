@@ -1,0 +1,5 @@
+[
+  { "name": "acct-1", "key": "ibk_REPLACE_ME_1" },
+  { "name": "acct-2", "key": "ibk_REPLACE_ME_2" },
+  { "name": "acct-3", "keyFile": "~/.ssh/hosts/example/api-key.txt" }
+]

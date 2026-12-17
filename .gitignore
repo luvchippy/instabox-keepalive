@@ -6,3 +6,8 @@ node_modules/
 
 # Docker 部署的 key 文件（docker/.env，见 docker/.env.example）
 .env
+
+# 保活部署用的本地凭据（worker/accounts.local.json 里是真 key）
+worker/accounts.local.json
+cf-token.txt
+keeper-token.txt

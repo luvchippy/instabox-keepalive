@@ -7,6 +7,16 @@
 > 原版解决的是「让机器一直醒着」。本仓库改了个方向：**让机器一直睡着，定点醒一下**。
 > 原版内容完整保留在 [`docs/UPSTREAM-README.md`](docs/UPSTREAM-README.md) 和 `worker/worker.js`。
 
+**两种用法，按需选**：
+
+| 你想让机器… | 用哪个 | 看哪份文档 |
+|---|---|---|
+| **一直醒着**（随时 SSH 进去干活） | `worker/worker.js`（多账号保活 Worker） | [docs/keeper-multi-machine.md](docs/keeper-multi-machine.md) |
+| 睡着、每天定点醒几分钟跑脚本 | `machine/` + 外部定时器 | 本文下面 |
+
+下面讲的是后者。前者（保活）的完整配置、平台上限、轮转策略、踩坑记录都在
+[docs/keeper-multi-machine.md](docs/keeper-multi-machine.md)，包括**一个 Worker 带 6 个账号**的实测数据。
+
 ---
 
 ## 为什么不保活
@@ -164,9 +174,14 @@ bash run.sh --force              # 真跑一次
 ```
 machine/            机器侧脚本（签到引擎、配置、入口）
 worker/tasks.js     Cloudflare Worker 版每日调度器
-worker/worker.js    原版保活 worker（保留，不推荐）
+worker/worker.js    多账号保活 worker（一个 cron 带 N 台机器）
+tools/
+  deploy-worker.mjs 用 CF REST API 直接部署 worker.js（不需要 wrangler）
+  mock_api.py       本地假 API（回归测试用，不碰真账号）
+  run_tests.sh      keepalive.sh / worker.js 本地回归
 docs/
   POLICY.md         instabox 免费机政策原文摘录
+  keeper-multi-machine.md  多账号保活：平台上限、轮转策略、部署、踩坑
   cron-job.org.md   cron-job.org 配置步骤
   cloudflare-worker.md  Worker 部署步骤
   baihu-panel.md    白虎面板完整部署记录（实测可用配置）
@@ -174,6 +189,20 @@ docs/
   CLI.md            原版 CLI 手册
   UPSTREAM-README.md 上游 README 存档
 ```
+
+## 保活模式速查
+
+```bash
+# 部署（key 放 worker/accounts.local.json，已 gitignore）
+CF_TOKEN=xxx CF_ACCOUNT=xxx KEEPER_TOKEN=xxx node tools/deploy-worker.mjs
+
+# 运维
+curl "https://<script>.<sub>.workers.dev/status?token=$T"    # 每台 maxRun / 剩余 / 冷却
+curl "https://<script>.<sub>.workers.dev/accounts?token=$T"  # 账号与轮转配置
+curl "https://<script>.<sub>.workers.dev/?token=$T"          # 立刻跑一轮
+```
+
+详见 [docs/keeper-multi-machine.md](docs/keeper-multi-machine.md)。
 
 ## License
 

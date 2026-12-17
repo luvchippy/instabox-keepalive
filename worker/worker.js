@@ -783,7 +783,11 @@ async function keepaliveAccount(acc, budget) {
         state === "running" &&
         view.remainingMinutes !== null &&
         view.remainingMinutes > 0 &&
-        view.remainingMinutes <= acc.cycleMarginMin
+        view.remainingMinutes <= acc.cycleMarginMin &&
+        // 本地补丁：兜底只对「已经涨到 480 档」的机器生效。
+        // 否则 maxRun 还在 120 档时，剩 20 分钟（= 跑了 100 分钟）就会提前呼吸，
+        // 平台根本没机会把上限 +120 延长，机器永远长不到 480，钟点轮转也就失效了。
+        view.maxRunMinutes >= 480
       );
       const trigger = dueBySlot ? "slot" : dueByLimit ? "limit" : "";
 
