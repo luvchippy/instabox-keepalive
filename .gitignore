@@ -11,3 +11,4 @@ node_modules/
 worker/accounts.local.json
 cf-token.txt
 keeper-token.txt
+worker/machines.local.json

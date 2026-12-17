@@ -1,0 +1,29 @@
+{
+  "_comment": "多机清单模板（脱敏示例）。真实值放本机，不要提交。dir = ~/.ssh/hosts 下的目录名。",
+  "tz": "Asia/Shanghai",
+  "keeper": "https://<script>.<subdomain>.workers.dev",
+  "machines": [
+    {
+      "name": "<机器名1>",
+      "alias": "<ssh 别名1>",
+      "dir": "<~/.ssh/hosts 下的目录名1>",
+      "id": "m_<机器ID1>",
+      "account": "<账号1 标识>",
+      "os": "linux",
+      "template": "agent-browser",
+      "role": "baihu 面板 + 每日签到",
+      "keepalive": "worker acct#1"
+    },
+    {
+      "name": "<机器名2>",
+      "alias": "<ssh 别名2>",
+      "dir": "<目录名2>",
+      "id": "m_<机器ID2>",
+      "account": "<账号2 标识>",
+      "os": "android",
+      "template": "android",
+      "role": "Android 应用 / adb",
+      "keepalive": "worker acct#2"
+    }
+  ]
+}

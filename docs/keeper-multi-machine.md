@@ -181,7 +181,26 @@ INSTABOX_LOG_MODE         = "hourly"                 # 免费 KV 每天 1000 次
 
 ---
 
-## 七、踩过的坑
+## 七、机器清单怎么管
+
+`worker/accounts.example.json` 只放 **API key**（Worker 用），
+`worker/machines.example.json` 是**人看**的清单模板（机器名、id、角色、哪个账号）。
+两者都只提交 `*.example.json`，真实文件走 `.gitignore`。
+
+一张清单大概长这样（脱敏）：
+
+| 账号 | 机器名 | 角色 |
+|---|---|---|
+| acct#1 | `<机器名1>` | 面板 + 每日签到 |
+| acct#2 | `<机器名2>` | 每日任务机（headless agent） |
+| acct#3..6 | `<机器名3..6>` | 开发桌面 / Android / 备份 |
+
+每台机器一个独立 free 账号（`maxMachines=1`）的好处：**互不挤占**。
+同一账号下多台机器会争「同时只跑 1 台」的名额，一个醒了另一个就得睡。
+
+---
+
+## 八、踩过的坑
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
