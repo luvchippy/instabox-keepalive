@@ -27,6 +27,22 @@ node scripts/instabox.mjs ssh instabox-debian-2        # 打印可直接粘贴�
 # 任何子命令加 --json 得到机器可读输出
 ```
 
+## 装到各个 agent
+
+skill 目录本身就是可移植的：`SKILL.md` + `scripts/` + `references/`，无外部依赖。
+
+```bash
+node scripts/install.mjs --list     # 看会装到哪些 agent 目录
+node scripts/install.mjs            # 装（覆盖更新，幂等）
+node scripts/install.mjs --only codex,zcode
+```
+
+会尝试这些位置（存在才装）：`~/.dsh/skills`、`~/.codex/skills`、`~/.zcode/skills`、
+`~/.claude/skills`、`~/.agents/skills`。
+
+DSH 还要求把本目录加进 profile 的 `customSkillDirs`（或打开 `includeDefaultRoots`），
+改完要重启 DSH；Codex / ZCode / Claude Code 一般重开会话即可重新扫描。
+
 ## 它是怎么"发现"主机的
 
 不读任何硬编码清单，只看本机 `~/.ssh`：
